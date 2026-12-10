@@ -1,0 +1,27 @@
+﻿# Entornos virtuales y dependencias
+.venv/
+venv/
+ENV/
+env/
+*.egg-info/
+__pycache__/
+*.py[cod]
+*.class
+
+# Variables de entorno y secretos (NUNCA subir .env real)
+.env
+.env.*
+!.env.example
+
+# Archivos temporales, locales y bases de datos locales
+*.sqlite3
+*.log
+db.sqlite3
+staticfiles/
+media/
+
+# Editores y sistema operativo
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

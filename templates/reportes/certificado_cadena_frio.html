@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Certificado {{ despacho.codigo }} — Frío-Austral Track{% endblock %}
+{% block content %}
+<div class="card-panel p-4">
+  <div class="d-flex justify-content-between align-items-start mb-3">
+    <div>
+      <p class="text-uppercase small text-muted-custom mb-1">Certificado de trazabilidad térmica</p>
+      <h1 class="h4 mb-0">Despacho {{ despacho.codigo }}</h1>
+    </div>
+    <button type="button" onclick="window.print()" class="btn btn-sm btn-outline-primary">Imprimir / Guardar PDF</button>
+  </div>
+
+  <p><strong>Cliente:</strong> {{ despacho.cliente.get_full_name|default:despacho.cliente.username }}</p>
+  <p><strong>Camión:</strong> {{ despacho.camion.patente }} · <strong>Conductor:</strong> {{ despacho.camion.conductor.get_full_name|default:despacho.camion.conductor.username }}</p>
+  <p><strong>Estado de cadena de frío:</strong>
+    {% if cadena_intacta %}
+      <span class="badge bg-success">Cadena de frío íntegra</span>
+    {% else %}
+      <span class="badge bg-danger">Ruptura de cadena detectada</span>
+    {% endif %}
+  </p>
+
+  <h2 class="h6 mt-4 mb-2">Últimas lecturas asociadas al camión</h2>
+  {% if lecturas %}
+    <ul class="mb-0">
+      {% for l in lecturas %}
+        <li>{{ l.registrado_en|date:"d/m/Y H:i" }} — {{ l.temperatura }} °C ({{ l.get_nivel_estado_display }})</li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="text-muted-custom small mb-0">Sin lecturas IoT registradas aún para este camión.</p>
+  {% endif %}
+</div>
+{% endblock %}

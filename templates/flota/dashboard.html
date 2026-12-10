@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% block title %}Dashboard Operativo — Frío-Austral Track{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  #mapa-los-lagos { height: 340px; border-radius: 10px; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <div>
+    <h1 class="h3 mb-0">Dashboard · Región de Los Lagos</h1>
+    <small class="text-muted-custom">
+      Regla activa: Prealerta {{ regla_activa.temp_prealerta }} °C · Crítica {{ regla_activa.temp_critica }} °C · Ventana auxilio {{ regla_activa.tiempo_tolerancia_min }} min
+    </small>
+  </div>
+  {% if puede_gestionar_flota %}
+    <a href="{% url 'flota:camion_crear' %}" class="btn btn-primary btn-sm">+ Nuevo Camión</a>
+  {% endif %}
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="card-panel p-3">
+      <div class="small text-muted-custom">Unidades activas visibles</div>
+      <div class="h3 mb-0">{{ total_camiones }}</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card-panel p-3">
+      <div class="small text-muted-custom">En ruta normal</div>
+      <div class="h3 mb-0 text-success">{{ en_ruta_count }}</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card-panel p-3">
+      <div class="small text-muted-custom">Alertas / Auxilio</div>
+      <div class="h3 mb-0 text-warning">{{ alertas_count }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card-panel p-3">
+      <h2 class="h6 mb-2">Mapa satelital / corredor sur</h2>
+      <div id="mapa-los-lagos"></div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card-panel p-3">
+      <h2 class="h6 mb-3">Alertas y socorro en ruta</h2>
+      {% if alertas %}
+        {% for unidad in alertas %}
+          <div class="border rounded p-2 mb-2" style="border-color: var(--border-app) !important;">
+            <div class="d-flex justify-content-between align-items-center">
+              <strong>{{ unidad.patente }}</strong>
+              <span class="badge bg-danger">{{ unidad.get_estado_operativo_display }}</span>
+            </div>
+            <div class="small text-muted-custom">{{ unidad.ubicacion_actual }} · {{ unidad.temperatura_actual }} °C · {{ unidad.minutos_fuera_rango }} min fuera rango</div>
+            {% if puede_despachar_auxilio and unidad.estado_operativo != "auxilio_en_camino" %}
+              <form method="post" action="{% url 'flota:camion_auxilio' unidad.pk %}" class="mt-2">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{% url 'flota:dashboard' %}">
+                <button type="submit" class="btn btn-sm btn-warning">Enviar camión de auxilio</button>
+              </form>
+            {% endif %}
+          </div>
+        {% endfor %}
+      {% else %}
+        <p class="text-muted-custom small mb-0">No hay alertas activas en este momento.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="card-panel p-3 mt-4">
+  <h2 class="h6 mb-3">Últimas lecturas IoT</h2>
+  {% if lecturas_recientes %}
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0" style="color: inherit;">
+        <thead>
+          <tr>
+            <th>Camión</th>
+            <th>Temperatura</th>
+            <th>Estado</th>
+            <th>Min. acumulados</th>
+            <th>Origen</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for lec in lecturas_recientes %}
+            <tr>
+              <td>{{ lec.camion.patente }}</td>
+              <td>{{ lec.temperatura }} °C</td>
+              <td><span class="badge bg-secondary">{{ lec.get_nivel_estado_display }}</span></td>
+              <td>{{ lec.minutos_acumulados }} min</td>
+              <td>{{ lec.origen_offline|yesno:"Offline sync,Directo" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="text-muted-custom small mb-0">No hay registros de temperatura aún.</p>
+  {% endif %}
+</div>
+
+{{ camiones_mapa|json_script:"datos-camiones-mapa" }}
+{% endblock %}
+{% block extra_scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  const mapa = L.map("mapa-los-lagos").setView([-41.4693, -72.9424], 8);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 18,
+    attribution: "&copy; OpenStreetMap"
+  }).addTo(mapa);
+
+  const nodosCamiones = JSON.parse(document.getElementById("datos-camiones-mapa").textContent);
+  nodosCamiones.forEach(function (c) {
+    const marcador = L.marker([c.lat, c.lon]).addTo(mapa);
+    marcador.bindPopup(
+      "<strong>" + c.patente + "</strong><br>" +
+      c.ubicacion + "<br>" +
+      c.temperatura + " °C (" + c.estado + ")"
+    );
+  });
+</script>
+{% endblock %}
