@@ -72,3 +72,29 @@ class CrearPedidoClienteForm(BootstrapFormMixin, forms.Form):
             activo=True,
             stock_cajas__gt=0,
         ).order_by("nombre")
+
+class ConfirmarEntregaForm(BootstrapFormMixin, forms.Form):
+    foto_entrega = forms.ImageField(
+        label="Fotografía de entrega o guía firmada",
+        required=True,
+    )
+    observaciones_entrega = forms.CharField(
+        max_length=300,
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 2}),
+        label="Observaciones de recepción",
+    )
+
+    def clean_foto_entrega(self):
+        archivo = self.cleaned_data.get("foto_entrega")
+        if not archivo:
+            raise forms.ValidationError("Debes adjuntar una fotografía de respaldo para marcar la entrega.")
+
+        max_bytes = 5 * 1024 * 1024
+        if archivo.size > max_bytes:
+            raise forms.ValidationError("La imagen no puede superar los 5 MB.")
+
+        nombre = (archivo.name or "").lower()
+        if not nombre.endswith((".jpg", ".jpeg", ".png", ".webp")):
+            raise forms.ValidationError("Formato no permitido. Usa JPG, JPEG, PNG o WEBP.")
+        return archivo

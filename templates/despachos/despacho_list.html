@@ -44,6 +44,14 @@
               <td>{{ d.comuna }}</td>
               <td>
                 <span class="badge bg-info text-dark">{{ d.get_estado_despacho_display }}</span>
+                {% if d.foto_entrega %}
+                  <div class="mt-1">
+                    <a href="{{ d.foto_entrega.url }}" target="_blank" class="small link-info">Ver foto entrega</a>
+                  </div>
+                {% endif %}
+                {% if d.observaciones_entrega %}
+                  <div class="small text-muted-custom mt-1">Obs.: {{ d.observaciones_entrega }}</div>
+                {% endif %}
                 {% if d.motivo_rechazo %}
                   <div class="small text-danger mt-1">Motivo: {{ d.motivo_rechazo }}</div>
                 {% endif %}
@@ -60,14 +68,18 @@
                     </form>
                     <a href="{% url 'despachos:rechazar' d.pk %}" class="btn btn-sm btn-outline-warning">Rechazar</a>
                   {% endif %}
-                  {% if puede_operar_ruta and d.estado_despacho != "rechazado" %}
-                    <form method="post" action="{% url 'despachos:estado_ruta' d.pk %}" class="d-inline">
-                      {% csrf_token %}
-                      <input type="hidden" name="estado_despacho" value="{% if d.estado_despacho == 'en_ruta' %}entregado{% else %}en_ruta{% endif %}">
-                      <button type="submit" class="btn btn-sm btn-outline-primary">
-                        {% if d.estado_despacho == "en_ruta" %}Marcar entregado{% else %}Iniciar ruta{% endif %}
-                      </button>
-                    </form>
+                  {% if puede_operar_ruta and d.estado_despacho != "rechazado" and d.estado_despacho != "entregado" %}
+                    {% if d.estado_despacho == "en_ruta" %}
+                      <a href="{% url 'despachos:confirmar_entrega' d.pk %}" class="btn btn-sm btn-outline-success">
+                        Confirmar entrega (foto)
+                      </a>
+                    {% else %}
+                      <form method="post" action="{% url 'despachos:estado_ruta' d.pk %}" class="d-inline">
+                        {% csrf_token %}
+                        <input type="hidden" name="estado_despacho" value="en_ruta">
+                        <button type="submit" class="btn btn-sm btn-outline-primary">Iniciar ruta</button>
+                      </form>
+                    {% endif %}
                   {% endif %}
                   {% if puede_editar %}
                     <a href="{% url 'despachos:editar' d.pk %}" class="btn btn-sm btn-outline-secondary">Editar</a>

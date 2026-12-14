@@ -71,6 +71,18 @@ class Despacho(models.Model):
         default=EstadoPago.PENDIENTE,
         verbose_name="Estado de pago",
     )
+    foto_entrega = models.ImageField(
+        upload_to="entregas/%Y/%m/",
+        blank=True,
+        null=True,
+        verbose_name="Fotografía de entrega / guía",
+    )
+    observaciones_entrega = models.CharField(
+        max_length=300,
+        blank=True,
+        default="",
+        verbose_name="Observaciones de entrega",
+    )
     motivo_rechazo = models.TextField(blank=True, default="", verbose_name="Motivo de rechazo")
     subtotal_clp = models.PositiveIntegerField(default=0, verbose_name="Subtotal neto (CLP)")
     costo_despacho_clp = models.PositiveIntegerField(default=13000, verbose_name="Despacho refrigerado (CLP)")

@@ -112,3 +112,5 @@ TERMICOS_DEFAULT = {
     "temp_critica": float(os.getenv("TEMP_CRITICA", "-12.0")),
     "tiempo_tolerancia_min": int(os.getenv("TIEMPO_TOLERANCIA_MIN", "15")),
 }
+MEDIA_URL = "/media/"
+MEDIA_ROOT = BASE_DIR / "media"

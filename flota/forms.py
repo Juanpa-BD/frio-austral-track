@@ -70,6 +70,11 @@ class LecturaTermicaForm(BootstrapFormMixin, forms.Form):
         initial=False,
         label="Sincronizado desde caché offline",
     )
+    guardar_sin_conexion = forms.BooleanField(
+        required=False,
+        initial=False,
+        label="Simular sin señal / guardar en cola local del navegador",
+    )
 
     def clean_temperatura(self):
         temp = self.cleaned_data.get("temperatura")

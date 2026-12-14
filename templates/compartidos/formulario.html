@@ -5,7 +5,7 @@
   <div class="col-lg-7">
     <div class="card-panel p-4">
       <h1 class="h4 mb-3">{{ titulo_form }}</h1>
-      <form method="post" novalidate>
+      <form method="post" enctype="multipart/form-data" novalidate>
         {% csrf_token %}
         {% include "compartidos/_campos.html" %}
         <div class="d-flex gap-2 mt-3">

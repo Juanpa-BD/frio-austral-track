@@ -20,7 +20,7 @@ from paginas.permisos import (
     es_conductor,
     es_gerencia,
 )
-from .forms import CrearPedidoClienteForm, DespachoForm, RechazoDespachoForm
+from .forms import ConfirmarEntregaForm, CrearPedidoClienteForm, DespachoForm, RechazoDespachoForm
 from .models import Despacho, ItemDespacho, ProductoRefrigerado
 
 
@@ -296,3 +296,58 @@ class SeguimientoDespachoClienteView(LoginRequiredMixin, TemplateView):
         context["items"] = despacho.items.all()
         context["lecturas"] = despacho.camion.lecturas_iot.all()[:10]
         return context
+
+
+class ConfirmarEntregaDespachoView(RolRequeridoMixin, View):
+    roles_permitidos = (ROL_ADMINISTRADOR, ROL_CONDUCTOR)
+
+    def _obtener_despacho(self, request, pk):
+        qs = Despacho.objects.select_related("camion", "cliente")
+        if es_conductor(request.user) and not es_admin(request.user):
+            qs = qs.filter(camion__conductor=request.user)
+        return get_object_or_404(qs, pk=pk)
+
+    def get(self, request, pk):
+        despacho = self._obtener_despacho(request, pk)
+        form = ConfirmarEntregaForm(
+            initial={"observaciones_entrega": despacho.observaciones_entrega}
+        )
+        return render(
+            request,
+            "compartidos/formulario.html",
+            {
+                "form": form,
+                "titulo_form": f"Confirmar entrega con fotografía — {despacho.codigo}",
+                "url_volver": reverse_lazy("despachos:lista"),
+            },
+        )
+
+    def post(self, request, pk):
+        despacho = self._obtener_despacho(request, pk)
+        form = ConfirmarEntregaForm(request.POST, request.FILES)
+        if not form.is_valid():
+            return render(
+                request,
+                "compartidos/formulario.html",
+                {
+                    "form": form,
+                    "titulo_form": f"Confirmar entrega con fotografía — {despacho.codigo}",
+                    "url_volver": reverse_lazy("despachos:lista"),
+                },
+            )
+
+        despacho.foto_entrega = form.cleaned_data["foto_entrega"]
+        despacho.observaciones_entrega = (form.cleaned_data.get("observaciones_entrega") or "").strip()
+        despacho.estado_despacho = Despacho.EstadoDespacho.ENTREGADO
+        despacho.motivo_rechazo = ""
+        despacho.save(
+            update_fields=[
+                "foto_entrega",
+                "observaciones_entrega",
+                "estado_despacho",
+                "motivo_rechazo",
+                "actualizado_en",
+            ]
+        )
+        messages.success(request, f"Entrega de {despacho.codigo} confirmada con fotografía.")
+        return redirect("despachos:lista")
