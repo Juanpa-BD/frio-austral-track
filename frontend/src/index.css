@@ -14,8 +14,22 @@
   --radius-ctrl: 10px;
 }
 
-/* Modo Cabina / Móvil de ultra alto contraste (conductor o pantalla pequeña) */
-.mode-cabina,
+/* Modo Cabina de alto contraste (cuando se aplica la clase .mode-cabina) */
+.mode-cabina {
+  --bg-base: #090d16;
+  --bg-card: #161e2e;
+  --bg-elevated: #1c263a;
+  --border-subtle: rgba(255, 255, 255, 0.24);
+  --text-primary: #ffffff;
+  --text-muted: #cbd5e1;
+  --accent-cyan: #00e5ff;
+  --accent-blue: #00e5ff;
+  --alert-red: #ff3b30;
+  --radius-card: 12px;
+  --radius-ctrl: 10px;
+}
+
+/* Pantalla pequeña / móvil */
 @media (max-width: 768px) {
   :root {
     --bg-base: #090d16;
