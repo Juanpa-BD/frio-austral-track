@@ -1,66 +1,154 @@
-# Frío-Austral Track
+# Frío-Austral Track — Implementación del Anexo A (Gestión Logística y Operacional)
 
-Sistema de monitoreo de cadena de frío, gestión de flota y despachos para **Distribuidora Alimenticia Frío-Austral S.A.** (desarrollado en Django para la entrega final y acompañado del prototipo de consola de la Evaluación Sumativa N.º 3).
-
-## Repositorio
-- GitHub: `https://github.com/Juanpa-BD/frio-austral-track.git`
+> **Alcance del Anexo A:** Este repositorio implementa el **Anexo A (Gestión logística y operacional)** del sistema **Frío-Austral Track** para las sedes de **Puerto Montt**, **Castro** y **Punta Arenas**, integrando un backend **Django REST Framework + JWT + MySQL** con un **frontend independiente en React (Vite)**.
 
 ---
 
-## 1. Instalación y ejecución del sistema Django en otro PC
+## 1. Alcance y Componentes Entregados (Anexo A)
+
+El código fuente incluye tanto el backend como el frontend necesarios para su ejecución:
+
+* **Configuración y dependencias:**
+  * Configuración del proyecto Django (`frio_austral/`), variables de entorno mediante `.env` / `.env.example` y dependencias Python en `requirements.txt`.
+  * Configuración del frontend en `frontend/` (`package.json`, `vite.config.js` / scripts de Vite y `frontend/.env`).
+* **Módulo `logistica/` (Anexo A):**
+  * `models.py`: Modelos de dominio (`PerfilLogistica`, `VehiculoLogistica`, `RutaLogistica`, `CargaLogistica`, `ViajeLogistica`) y enumeraciones (`SedeOperativa`, `RolUsuarioLogistica`).
+  * `migrations/`: Migraciones de base de datos para crear y mantener el esquema en MySQL.
+  * `serializers.py`: Serializadores y validaciones de entrada/salida.
+  * `services.py`: Reglas de negocio operacionales (`RN-A01` a `RN-A10`: disponibilidad de vehículos, solapamiento horario, capacidad de carga, flujo de estados y trazabilidad).
+  * `permissions.py`: Permisos basados en roles (`administrador`, `encargado_operaciones`, `conductor`).
+  * `views.py` y `urls.py`: Endpoints RESTful para autenticación JWT, dashboard operacional, vehículos, rutas, cargas y viajes.
+* **Frontend independiente (`frontend/`):**
+  * `src/api/client.js`: Cliente HTTP con Axios, inyección de `Bearer` token y renovación automática vía `/auth/refresh/`.
+  * `src/App.jsx` y `src/index.css`: Interfaz de inicio/cierre de sesión, panel Bento oscuro para operación y vista adaptada de alto contraste para conductores.
+
+---
+
+## 2. Seguridad: Variables de Entorno y Credenciales
+
+* **Sin secretos en el código:** Las claves secretas (`SECRET_KEY`), credenciales de base de datos y contraseñas de usuarios **no deben escribirse en el código fuente** ni subirse al repositorio.
+* Configura los valores locales en `.env` (raíz del backend) y `frontend/.env` (frontend), asegurando que `.env` esté excluido en `.gitignore`.
+
+---
+
+## 3. Instalación y Configuración
 
 ### Requisitos previos
-- **Python 3** (se recomienda usar el mismo entorno o versión compatible con `requirements.txt`).
-- **MySQL 8** instalado y en ejecución en el equipo destino.
-- **Git** (opcional, si clonas desde GitHub).
 
-### Pasos de instalación (Windows / PowerShell)
+* Python 3.x con entorno virtual `.venv`
+* MySQL en ejecución con la base de datos configurada
+* Node.js y `npm`
 
-1. **Obtener el código**
-   Clona el repositorio o descomprime el archivo `.zip` del proyecto (sin incluir `.venv` ni `.env` si ya venían generados):
+### Backend (Django + DRF + MySQL)
+
+1. Activa el entorno virtual desde la raíz del proyecto:
+
    ```powershell
-   git clone [https://github.com/Juanpa-BD/frio-austral-track.git](https://github.com/Juanpa-BD/frio-austral-track.git)
-   cd frio-austral-track
-2.   Crear y activar el entorno virtual
-PowerShell
-python -m venv .venv
-.\.venv\Scripts\activate
+   .\.venv\Scripts\activate
+   ```
 
-3. Instalar dependencias
-PowerShell
-pip install --upgrade pip
-pip install -r requirements.txt
+2. Instala dependencias (si aún no están instaladas) y verifica el proyecto:
 
-4. Configurar variables de entorno (.env)
-Crea un archivo .env en la raíz del proyecto (a partir de .env.example si está disponible) con tus credenciales locales de MySQL y clave secreta de Django:
-Fragmento de código
-SECRET_KEY=cambia-esta-clave-por-una-segura-en-local
-DEBUG=True
-DB_ENGINE=django.db.backends.mysql
-DB_NAME=frio_austral_db
-DB_USER=root
-DB_PASSWORD=tu_password_mysql
-DB_HOST=127.0.0.1
-DB_PORT=3306
-Nota: No subas el archivo .env con credenciales reales a GitHub ni lo incluyas en el .zip de entrega.
+   ```powershell
+   pip install -r requirements.txt
+   python manage.py check
+   ```
 
-5. Crear la base de datos y aplicar migraciones
-Crea la base de datos vacía en MySQL (por ejemplo, frio_austral_db) y luego ejecuta:
-PowerShell
-python manage.py makemigrations
-python manage.py migrate
+3. Aplica las migraciones a MySQL:
 
-6. Crear usuario administrador o cargar datos de prueba
-Puedes crear un superusuario para el panel administrativo:
+   ```powershell
+   python manage.py migrate
+   ```
 
-PowerShell
-python manage.py createsuperuser
-O abrir la consola interactiva de Django para crear registros/usuarios de prueba:
+4. Inicia el servidor backend:
 
-PowerShell
+   ```powershell
+   python manage.py runserver
+   ```
+
+### Frontend (React + Vite)
+
+1. En otra terminal, ubica la carpeta del frontend e instala dependencias:
+
+   ```powershell
+   cd frontend
+   npm install
+   ```
+
+2. Configura `frontend/.env` con la URL base de la API del Anexo A:
+
+   ```env
+   VITE_API_BASE_URL=http://127.0.0.1:8000/api/logistica
+   ```
+
+3. Inicia la aplicación frontend:
+
+   ```powershell
+   npm run dev
+   ```
+
+---
+
+## 4. Creación y Acceso a Usuarios de Prueba
+
+Para probar los distintos roles del **Anexo A** (`administrador`, `encargado_operaciones` y `conductor`), crea o actualiza usuarios desde el shell interactivo de Django asignando su `PerfilLogistica` y definiendo contraseñas de prueba locales (sin dejar credenciales reales en el código):
+
+```powershell
 python manage.py shell
-Iniciar el servidor de desarrollo
+```
 
-PowerShell
-python manage.py runserver
-Abre en tu navegador: http://127.0.0.1:8000/
+```python
+from django.contrib.auth import get_user_model
+from logistica.models import PerfilLogistica, RolUsuarioLogistica, SedeOperativa
+
+User = get_user_model()
+
+# Reemplaza <PASSWORD_PRUEBA> por contraseñas definidas localmente para tus pruebas
+usuarios_prueba = [
+    ("admin_prueba", "<PASSWORD_PRUEBA>", RolUsuarioLogistica.ADMINISTRADOR, SedeOperativa.PUERTO_MONTT, ""),
+    ("encargado_prueba", "<PASSWORD_PRUEBA>", RolUsuarioLogistica.ENCARGADO_OPERACIONES, SedeOperativa.CASTRO, ""),
+    ("conductor_prueba", "<PASSWORD_PRUEBA>", RolUsuarioLogistica.CONDUCTOR, SedeOperativa.PUNTA_ARENAS, "LIC-000000"),
+]
+
+for username, password, rol, sede, licencia in usuarios_prueba:
+    user, _ = User.objects.get_or_create(username=username)
+    user.set_password(password)
+    user.is_active = True
+    if rol == RolUsuarioLogistica.ADMINISTRADOR:
+        user.is_staff = True
+        user.is_superuser = True
+    user.save()
+    PerfilLogistica.objects.update_or_create(
+        usuario=user,
+        defaults={
+            "rol": rol,
+            "sede": sede,
+            "numero_licencia": licencia,
+            "disponible": True,
+        },
+    )
+```
+
+Para acceder al sistema:
+
+1. Abre la URL del frontend en el navegador (por defecto `http://localhost:5173`).
+2. Ingresa el `username` y la contraseña de prueba configurada para el rol que deseas validar.
+3. El frontend solicitará los tokens JWT al backend y cargará la vista correspondiente al rol.
+
+---
+
+## 5. Registro de Contribución Individual
+
+Integrante: Juan Pablo Vilches Campos
+
+Aportes: Modelado y migraciones del Anexo A, implementación de reglas de negocio y permisos por rol, desarrollo de endpoints DRF, integración del frontend en React con autenticación JWT y apoyo en pruebas locales.
+
+Integrante: Matías Fuentealba
+
+Aportes: Apoyo en la integración y validación de flujos entre frontend y backend, ejecución de pruebas locales y verificación de casos de prueba, y redacción/organización de documentación del proyecto (README.md).
+
+## 6. Anexo de Uso de Inteligencia Artificial (IA)
+
+* **Herramienta utilizada:** Asistente de IA conversacional (Gemini).
+* **Uso realizado:** Apoyo en estructura del Anexo A, borradores de código y estilos, diagnóstico de errores y redacción de documentación.
+* **Revisión y validación:** Todo el código y la configuración fueron revisados, adaptados al proyecto y probados en el entorno local con MySQL, Django y React.

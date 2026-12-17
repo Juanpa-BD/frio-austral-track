@@ -10,6 +10,7 @@ urlpatterns = [
     path("despachos/", include("despachos.urls")),
     path("reportes/", include("reportes.urls")),
     path("configuracion/", include("configuracion.urls")),
+    path("api/logistica/", include("logistica.urls")),
 ]
 
 if settings.DEBUG:
