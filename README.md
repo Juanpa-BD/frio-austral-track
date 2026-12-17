@@ -91,49 +91,66 @@ El código fuente incluye tanto el backend como el frontend necesarios para su e
 
 ## 4. Creación y Acceso a Usuarios de Prueba
 
-Para probar los distintos roles del **Anexo A** (`administrador`, `encargado_operaciones` y `conductor`), crea o actualiza usuarios desde el shell interactivo de Django asignando su `PerfilLogistica` y definiendo contraseñas de prueba locales (sin dejar credenciales reales en el código):
+La aplicación **no cuenta con formulario de registro en la interfaz**, por lo que las cuentas de prueba se crean o actualizan desde el shell interactivo de Django asignando su `PerfilLogistica` (`rol`, `sede`, `numero_licencia` y `disponible`).
 
-```powershell
-python manage.py shell
-```
+### Usuarios de prueba sugeridos para evaluación
 
-```python
-from django.contrib.auth import get_user_model
-from logistica.models import PerfilLogistica, RolUsuarioLogistica, SedeOperativa
+| `username` | Rol (`RolUsuarioLogistica`) | Sede (`SedeOperativa`) | Licencia | Uso recomendado |
+| :--- | :--- | :--- | :--- | :--- |
+| `admin_prueba` | `administrador` | Puerto Montt | `""` | Acceso general y permisos elevados |
+| `encargado_prueba` | `encargado_operaciones` | Castro | `""` | Gestión operativa de viajes, cargas y vehículos |
+| `conductor_prueba` | `conductor` | Punta Arenas | `LIC-000000` | Vista de alto contraste y flujo de conductor |
 
-User = get_user_model()
+### Paso a paso para crear o actualizar los usuarios
 
-# Reemplaza <PASSWORD_PRUEBA> por contraseñas definidas localmente para tus pruebas
-usuarios_prueba = [
-    ("admin_prueba", "<PASSWORD_PRUEBA>", RolUsuarioLogistica.ADMINISTRADOR, SedeOperativa.PUERTO_MONTT, ""),
-    ("encargado_prueba", "<PASSWORD_PRUEBA>", RolUsuarioLogistica.ENCARGADO_OPERACIONES, SedeOperativa.CASTRO, ""),
-    ("conductor_prueba", "<PASSWORD_PRUEBA>", RolUsuarioLogistica.CONDUCTOR, SedeOperativa.PUNTA_ARENAS, "LIC-000000"),
-]
+1. Con el entorno virtual activado y las migraciones aplicadas (`python manage.py migrate`), abre el shell interactivo de Django:
 
-for username, password, rol, sede, licencia in usuarios_prueba:
-    user, _ = User.objects.get_or_create(username=username)
-    user.set_password(password)
-    user.is_active = True
-    if rol == RolUsuarioLogistica.ADMINISTRADOR:
-        user.is_staff = True
-        user.is_superuser = True
-    user.save()
-    PerfilLogistica.objects.update_or_create(
-        usuario=user,
-        defaults={
-            "rol": rol,
-            "sede": sede,
-            "numero_licencia": licencia,
-            "disponible": True,
-        },
-    )
-```
+   ```powershell
+   python manage.py shell
+   ```
 
-Para acceder al sistema:
+2. Reemplaza `<PASSWORD_PRUEBA>` por la contraseña local que desees asignar en cada cuenta, pega el siguiente bloque y presiona **Enter**:
 
-1. Abre la URL del frontend en el navegador (por defecto `http://localhost:5173`).
-2. Ingresa el `username` y la contraseña de prueba configurada para el rol que deseas validar.
-3. El frontend solicitará los tokens JWT al backend y cargará la vista correspondiente al rol.
+   ```python
+   from django.contrib.auth import get_user_model
+   from logistica.models import PerfilLogistica, RolUsuarioLogistica, SedeOperativa
+   
+   User = get_user_model()
+   
+   # Reemplaza <PASSWORD_PRUEBA> por contraseñas definidas localmente para tus pruebas
+   usuarios_prueba = [
+       ("admin_prueba", "<PASSWORD_PRUEBA>", RolUsuarioLogistica.ADMINISTRADOR, SedeOperativa.PUERTO_MONTT, ""),
+       ("encargado_prueba", "<PASSWORD_PRUEBA>", RolUsuarioLogistica.ENCARGADO_OPERACIONES, SedeOperativa.CASTRO, ""),
+       ("conductor_prueba", "<PASSWORD_PRUEBA>", RolUsuarioLogistica.CONDUCTOR, SedeOperativa.PUNTA_ARENAS, "LIC-000000"),
+   ]
+   
+   for username, password, rol, sede, licencia in usuarios_prueba:
+       user, _ = User.objects.get_or_create(username=username)
+       user.set_password(password)
+       user.is_active = True
+       if rol == RolUsuarioLogistica.ADMINISTRADOR:
+           user.is_staff = True
+           user.is_superuser = True
+       user.save()
+       PerfilLogistica.objects.update_or_create(
+           usuario=user,
+           defaults={
+               "rol": rol,
+               "sede": sede,
+               "numero_licencia": licencia,
+               "disponible": True,
+           },
+       )
+   ```
+
+3. Sal del shell escribiendo `exit()` y presionando **Enter**.
+
+### Cómo iniciar sesión y verificar
+
+1. Asegúrate de tener corriendo tanto el backend (`http://127.0.0.1:8000`) como el frontend (`http://localhost:5173`).
+2. Abre `http://localhost:5173` en el navegador.
+3. Ingresa el `username` y la contraseña definida para el usuario de prueba.
+4. El frontend solicitará los tokens JWT al backend y cargará la vista correspondiente al rol.
 
 ---
 
