@@ -117,6 +117,10 @@ class ViajeLogisticaViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         viaje = serializer.save()
         ServicioLogisticaAnexoA.validar_capacidad_cargas(viaje.vehiculo, viaje.cargas.all())
+        if viaje.cargas.exists():
+            viaje.cargas.filter(estado=CargaLogistica.EstadoCarga.DISPONIBLE).update(
+                estado=CargaLogistica.EstadoCarga.ASIGNADA
+            )
 
     def destroy(self, request, *args, **kwargs):
         return Response(
@@ -148,6 +152,8 @@ class ViajeLogisticaViewSet(viewsets.ModelViewSet):
 
 
 class DashboardLogisticaView(APIView):
+    permission_classes = [EsAdminOEncargadoOperaciones]
+
     def get(self, request):
         vehiculos_qs = VehiculoLogistica.objects.filter(activo=True)
         viajes_qs = ViajeLogistica.objects.all()

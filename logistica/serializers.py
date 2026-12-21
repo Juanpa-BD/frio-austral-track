@@ -6,6 +6,7 @@ from rest_framework import serializers
 from .models import (
     CargaLogistica,
     PerfilLogistica,
+    RolUsuarioLogistica,
     RutaLogistica,
     VehiculoLogistica,
     ViajeLogistica,
@@ -147,7 +148,13 @@ class ViajeLogisticaSerializer(serializers.ModelSerializer):
             "creado_en",
             "actualizado_en",
         ]
-        read_only_fields = ["fecha_inicio_real", "fecha_fin_real", "creado_en", "actualizado_en"]
+        read_only_fields = [
+            "estado",
+            "fecha_inicio_real",
+            "fecha_fin_real",
+            "creado_en",
+            "actualizado_en",
+        ]
 
     def get_peso_total_cargas_kg(self, obj):
         return sum((c.peso_kg for c in obj.cargas.all()), Decimal("0.00"))
@@ -156,6 +163,7 @@ class ViajeLogisticaSerializer(serializers.ModelSerializer):
         instance = self.instance
         vehiculo = attrs.get("vehiculo", getattr(instance, "vehiculo", None))
         conductor = attrs.get("conductor", getattr(instance, "conductor", None))
+        ruta = attrs.get("ruta", getattr(instance, "ruta", None))
         fecha_inicio = attrs.get(
             "fecha_salida_programada",
             getattr(instance, "fecha_salida_programada", None),
@@ -166,10 +174,27 @@ class ViajeLogisticaSerializer(serializers.ModelSerializer):
         )
         cargas = attrs.get("cargas")
 
-        if instance and instance.estado == ViajeLogistica.EstadoViaje.FINALIZADO:
+        if instance and instance.estado in [
+            ViajeLogistica.EstadoViaje.FINALIZADO,
+            ViajeLogistica.EstadoViaje.CANCELADO,
+        ]:
             raise serializers.ValidationError(
-                "RN-A07: No se puede modificar un viaje ya finalizado."
+                "RN-A06 / RN-A07: No se puede modificar un viaje finalizado o cancelado."
             )
+
+        if ruta and not ruta.activa:
+            raise serializers.ValidationError({"ruta": "La ruta seleccionada no se encuentra activa."})
+
+        if conductor:
+            perfil = getattr(conductor, "perfil_logistica", None)
+            if perfil and perfil.rol != RolUsuarioLogistica.CONDUCTOR:
+                raise serializers.ValidationError(
+                    {"conductor": "El usuario asignado no tiene el rol de conductor."}
+                )
+            if perfil and not perfil.disponible and not instance:
+                raise serializers.ValidationError(
+                    {"conductor": "El conductor seleccionado no está disponible para operación."}
+                )
 
         try:
             if vehiculo and not instance:
@@ -184,8 +209,28 @@ class ViajeLogisticaSerializer(serializers.ModelSerializer):
                     viaje_id_excluir=instance.pk if instance else None,
                 )
 
-            if vehiculo and cargas is not None:
-                ServicioLogisticaAnexoA.validar_capacidad_cargas(vehiculo, cargas)
+            cargas_a_evaluar = cargas if cargas is not None else (instance.cargas.all() if instance else [])
+            if cargas is not None:
+                for carga in cargas:
+                    if carga.estado == CargaLogistica.EstadoCarga.ENTREGADA:
+                        raise serializers.ValidationError(
+                            f"RN-A09: La carga {carga.codigo} ya fue entregada y no puede reasignarse."
+                        )
+                    viajes_activos = carga.viajes.filter(
+                        estado__in=[
+                            ViajeLogistica.EstadoViaje.PROGRAMADO,
+                            ViajeLogistica.EstadoViaje.EN_CURSO,
+                        ]
+                    )
+                    if instance:
+                        viajes_activos = viajes_activos.exclude(pk=instance.pk)
+                    if viajes_activos.exists():
+                        raise serializers.ValidationError(
+                            f"RN-A04: La carga {carga.codigo} ya está asignada a otro viaje activo."
+                        )
+
+            if vehiculo:
+                ServicioLogisticaAnexoA.validar_capacidad_cargas(vehiculo, cargas_a_evaluar)
         except DjangoValidationError as exc:
             raise serializers.ValidationError(exc.messages)
 

@@ -2,7 +2,13 @@ from decimal import Decimal
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
-from .models import CargaLogistica, PerfilLogistica, VehiculoLogistica, ViajeLogistica
+from .models import (
+    CargaLogistica,
+    PerfilLogistica,
+    RolUsuarioLogistica,
+    VehiculoLogistica,
+    ViajeLogistica,
+)
 
 
 class ServicioLogisticaAnexoA:
@@ -13,7 +19,10 @@ class ServicioLogisticaAnexoA:
 
     @staticmethod
     def validar_vehiculo_disponible(vehiculo: VehiculoLogistica) -> None:
-        if not vehiculo.activo or vehiculo.estado_disponibilidad != VehiculoLogistica.EstadoDisponibilidad.DISPONIBLE:
+        if (
+            not vehiculo.activo
+            or vehiculo.estado_disponibilidad != VehiculoLogistica.EstadoDisponibilidad.DISPONIBLE
+        ):
             raise ValidationError(
                 f"RN-A02: El vehículo {vehiculo.codigo_interno} no está disponible "
                 f"(estado actual: {vehiculo.get_estado_disponibilidad_display()})."
@@ -62,7 +71,9 @@ class ServicioLogisticaAnexoA:
         return peso_total
 
     @classmethod
-    def cambiar_estado_viaje(cls, viaje: ViajeLogistica, nuevo_estado: str, usuario_actor) -> ViajeLogistica:
+    def cambiar_estado_viaje(
+        cls, viaje: ViajeLogistica, nuevo_estado: str, usuario_actor
+    ) -> ViajeLogistica:
         estado_actual = viaje.estado
 
         if nuevo_estado == estado_actual:
@@ -80,7 +91,7 @@ class ServicioLogisticaAnexoA:
 
         # Conductor solo puede operar sus propios viajes (RN-A08)
         perfil = getattr(usuario_actor, "perfil_logistica", None)
-        if perfil and perfil.rol == PerfilLogistica.RolUsuarioLogistica.CONDUCTOR:
+        if perfil and perfil.rol == RolUsuarioLogistica.CONDUCTOR:
             if viaje.conductor_id != usuario_actor.id:
                 raise ValidationError(
                     "RN-A08: Solo puedes actualizar viajes que tengas asignados."
@@ -102,10 +113,15 @@ class ServicioLogisticaAnexoA:
                 raise ValidationError(
                     "RN-A05: El viaje debe tener vehículo, conductor y ruta antes de iniciar."
                 )
+            if not viaje.ruta.activa:
+                raise ValidationError(
+                    "RN-A05: La ruta asignada al viaje no se encuentra activa."
+                )
             if viaje.cargas.count() < 1:
                 raise ValidationError(
                     "RN-A05: El viaje debe tener al menos una carga asignada antes de iniciar."
                 )
+            cls.validar_vehiculo_disponible(viaje.vehiculo)
             cls.validar_capacidad_cargas(viaje.vehiculo, viaje.cargas.all())
             if not viaje.fecha_inicio_real:
                 viaje.fecha_inicio_real = timezone.now()
@@ -125,9 +141,15 @@ class ServicioLogisticaAnexoA:
                 raise ValidationError(
                     "RN-A06: Solo se pueden cancelar viajes que aún no hayan iniciado ('programado')."
                 )
-            viaje.cargas.filter(estado=CargaLogistica.EstadoCarga.ASIGNADA).update(
-                estado=CargaLogistica.EstadoCarga.DISPONIBLE
-            )
+            for carga in viaje.cargas.filter(estado=CargaLogistica.EstadoCarga.ASIGNADA):
+                tiene_otro_viaje_activo = (
+                    carga.viajes.exclude(pk=viaje.pk)
+                    .filter(estado__in=cls.ESTADOS_ACTIVOS_SOLAPE)
+                    .exists()
+                )
+                if not tiene_otro_viaje_activo:
+                    carga.estado = CargaLogistica.EstadoCarga.DISPONIBLE
+                    carga.save(update_fields=["estado"])
         else:
             raise ValidationError("Estado de viaje no válido.")
 

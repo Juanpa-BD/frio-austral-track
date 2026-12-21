@@ -1,3 +1,4 @@
+from decimal import Decimal
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
@@ -159,6 +160,13 @@ class CargaLogistica(models.Model):
     def __str__(self):
         return f"{self.codigo} - {self.tipo_producto} ({self.peso_kg} kg)"
 
+    def delete(self, using=None, keep_parents=False):
+        if self.estado != self.EstadoCarga.DISPONIBLE or self.viajes.exists():
+            raise ValidationError(
+                "RN-A09: No se puede eliminar una carga asignada, entregada o asociada a viajes."
+            )
+        return super().delete(using=using, keep_parents=keep_parents)
+
 
 class ViajeLogistica(models.Model):
     class EstadoViaje(models.TextChoices):
@@ -210,9 +218,32 @@ class ViajeLogistica(models.Model):
         ordering = ["-fecha_salida_programada"]
         verbose_name = "Viaje logístico"
         verbose_name_plural = "Viajes logísticos"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(fecha_llegada_estimada__gt=models.F("fecha_salida_programada")),
+                name="viaje_llegada_estimada_posterior_salida",
+            )
+        ]
 
     def __str__(self):
         return f"{self.codigo} ({self.get_estado_display()})"
+
+    def clean(self):
+        if (
+            self.fecha_salida_programada
+            and self.fecha_llegada_estimada
+            and self.fecha_llegada_estimada <= self.fecha_salida_programada
+        ):
+            raise ValidationError(
+                "La fecha y hora de llegada estimada debe ser posterior a la salida programada."
+            )
+
+        if self.pk and self.vehiculo_id:
+            peso_total = sum((c.peso_kg for c in self.cargas.all()), Decimal("0.00"))
+            if peso_total > self.vehiculo.capacidad_max_kg:
+                raise ValidationError(
+                    f"RN-A04: El peso total de las cargas ({peso_total} kg) supera la capacidad máxima del vehículo ({self.vehiculo.capacidad_max_kg} kg)."
+                )
 
     def delete(self, using=None, keep_parents=False):
         raise ValidationError(
